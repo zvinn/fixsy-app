@@ -1,5 +1,6 @@
 import { collection, addDoc, serverTimestamp, query, where, getDocs, limit } from 'firebase/firestore';
 import { db } from './firebase';
+import { captureError } from './sentryService';
 
 interface ErrorLogOptions {
     severity?: 'low' | 'medium' | 'high' | 'critical';
@@ -126,6 +127,8 @@ class ErrorLogger {
                 console.error('❌ Failed to log to Firestore:', firestoreError);
                 console.error('Original error:', error);
             }
+            // Forward to Sentry as well (no-op when no DSN is configured)
+            this.logToSentry(error, options);
         }
         // Development mode - error not saved to Firestore (already logged to console above)
     }
@@ -151,17 +154,15 @@ class ErrorLogger {
     }
 
     /**
-     * Log to Sentry (placeholder for future integration)
+     * Forward the error to Sentry (no-op when no DSN is configured).
      */
     logToSentry(error: Error, options: ErrorLogOptions = {}): void {
-        // TODO: Integrate with Sentry when needed
-        // Sentry.captureException(error, {
-        //     level: options.severity,
-        //     tags: { context: options.context }
-        // });
-        if (this.isDevelopment) {
-            console.warn('📊 Sentry integration placeholder:', error.message);
-        }
+        captureError(error, {
+            severity: options.severity ?? 'medium',
+            context: options.context ?? 'unknown',
+            userId: options.userId ?? undefined,
+            url: options.url,
+        });
     }
 }
 
